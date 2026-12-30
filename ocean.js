@@ -2,6 +2,7 @@
   const canvas = document.getElementById('ocean');
   const ctx = canvas.getContext('2d');
   const video = document.getElementById('oceanVideo');
+  if(video){video.muted=true;video.defaultMuted=true;video.playsInline=true;}
   let videoReady = false, currentVideo = '', paused = false;
   if(video){
     video.addEventListener('loadeddata',()=>{videoReady=true;document.body.classList.add('film-ready');});

@@ -4,14 +4,13 @@
   const icon = {
     wave:'<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 9c3-5 6 5 10 0s7 5 10 0M2 15c3-5 6 5 10 0s7 5 10 0"/></svg>',
     lock:'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15" r="1"/></svg>',
-    sound:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q5 4 0 8M19 5q8 7 0 14"/></svg>'
   };
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const uid = () => globalThis.crypto?.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2);
   const fresh = () => ({
-    id:uid(), title:'จดหมายใต้ทะเลลึก', recipient:'ถึงคนพิเศษ', code:'1234',
+    id:uid(), title:'ลองเปิดอยากลองทำไร555', recipient:'ถึงคนพิเศษ', code:'1234',
     answerDate:'2027-02-14', letter:'ตั้งแต่วันที่เราได้รู้จักกัน ทุกช่วงเวลาค่อย ๆ กลายเป็นความทรงจำที่มีความหมาย\n\nอยากมีเธออยู่ในทุกเรื่องราวต่อจากนี้ มาเป็นแฟนกันไหม', ending:'ขอบคุณนะ',
-    music:'', video:'', volume:55, slug:'memory-'+uid().replace(/[^a-z0-9]/gi,'').slice(0,8).toLowerCase(), accent:'#a8d9cc', motion:'normal',
+    video:'', slug:'memory-'+uid().replace(/[^a-z0-9]/gi,'').slice(0,8).toLowerCase(), accent:'#a8d9cc', motion:'normal',
     welcome:'ใส่รหัสที่ได้รับเพื่อเริ่มการเดินทางของคุณ', gateTitle:'เปิดประตูสู่ทะเล',
     timelineTitle:'เส้นทางของเรา', dateTitle:'อยากให้วันไหนเป็นวันของเรา?',
     dateHint:'ลองเลือกวัน เดือน ปี ที่คุณคิดว่าใช่', wrongDate:'ยังไม่ใช่วันนั้น ลองเลือกอีกครั้งนะ',
@@ -20,8 +19,13 @@
       {id:uid(),date:'2025-02-14',title:'ความทรงจำที่อยากเก็บไว้',text:'อีกหนึ่งวันที่อยากให้ทะเลแห่งนี้จดจำ',image:'ocean-floor.webp'}
     ], gallery:[]
   });
-  let drafts, selected, story, preview=false, current='lock', editor=false, musicOn=false, audio, synth, timer, audioContext, transitioning=false;
+  let drafts, selected, story, preview=false, current='lock', editor=false, transitioning=false;
   try { drafts=JSON.parse(localStorage.getItem(storageKey)||'[]'); if(!Array.isArray(drafts)) drafts=[]; } catch { drafts=[]; }
+  function withoutAudio(d){
+    if(d&&typeof d==='object'){delete d.music;delete d.musicName;delete d.volume;delete d.audio;}
+    return d;
+  }
+  drafts=drafts.map(withoutAudio);
   let db, saveQueue=Promise.resolve(), saveVersion=0, saveTimer;
   function openStore(){return new Promise((resolve,reject)=>{
     const r=indexedDB.open('ocean-letters-studio',1);
@@ -58,41 +62,15 @@
     }
   }
   function header(studio=false){
-    return `<header class="topbar"><div class="brand"><span class="brandmark">${icon.wave}</span><div><div class="brandname">Ocean Letters</div></div></div><div class="tools">${studio?'':`<button class="quiet" id="sound" aria-label="เปิดหรือปิดเสียง">${icon.sound}<span>${musicOn?'ปิดเสียง':'เปิดเสียง'}</span></button>`}${studio?'<button class="quiet" id="home">หน้าหลัก</button>':(!location.hash.startsWith('#story=')&&!new URLSearchParams(location.search).has('story')&&!preview?'<button class="quiet" id="studio">จัดการเรื่อง</button>':'')}${preview?'<button class="quiet" id="backstudio">กลับไปแก้ไข</button>':''}</div></header>`;
+    const tools=`${studio?'<button class="quiet" id="home">หน้าหลัก</button>':(!location.hash.startsWith('#story=')&&!new URLSearchParams(location.search).has('story')&&!preview?'<button class="quiet" id="studio">จัดการเรื่อง</button>':'')}${preview?'<button class="quiet" id="backstudio">กลับไปแก้ไข</button>':''}`;
+    return tools?`<header class="topbar"><div class="tools">${tools}</div></header>`:'';
   }
-  function footer(){return '<footer class="foot"><span>Ocean Letters</span></footer>';}
+  function footer(){return '';}
   function mount(html){app.innerHTML='<div class="shell">'+html+'</div>'; bindCommon();}
   function bindCommon(){
-    document.getElementById('sound')?.addEventListener('click',()=>{if(musicOn)stopMusic();else startMusic(); const b=document.getElementById('sound');if(b)b.innerHTML=icon.sound+'<span>'+(musicOn?'ปิดเสียง':'เปิดเสียง')+'</span>';});
     document.getElementById('studio')?.addEventListener('click',enterStudio);
     document.getElementById('home')?.addEventListener('click',()=>{location.href=location.pathname;});
     document.getElementById('backstudio')?.addEventListener('click',()=>{preview=false;openEditor();});
-  }
-  function stopMusic(){musicOn=false;if(audio){audio.pause();audio=null;}if(timer){clearInterval(timer);timer=null;}if(audioContext){audioContext.close().catch(()=>{});audioContext=null;}}
-  function startMusic(){
-    try{
-      if(story?.music){audio=new Audio(story.music);audio.loop=true;audio.volume=Math.max(0,Math.min(1,(story.volume??55)/100));audio.play().then(()=>musicOn=true).catch(()=>{musicOn=false;const b=document.getElementById('sound');if(b)b.innerHTML=icon.sound+'<span>เปิดเสียง</span>';});musicOn=true;return;}
-      const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-      audioContext=new AC();audioContext.resume();musicOn=true;
-      const master=audioContext.createGain();master.gain.value=Math.max(0,Math.min(1,(story.volume??55)/100))*.48;master.connect(audioContext.destination);
-      const chords=[[130.81,196,246.94,329.63],[110,164.81,196,261.63],[87.31,130.81,164.81,220],[98,146.83,196,246.94]];
-      let n=0;
-      const play=()=>{
-        if(!audioContext)return;
-        const a=audioContext, now=a.currentTime;
-        const chord=chords[n%chords.length];
-        chord.forEach((f,i)=>{
-          const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;o.detune.value=i%2?2:-2;
-          g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(i===0?.035:.012,now+1.1);
-          g.gain.exponentialRampToValueAtTime(.0001,now+5.9);o.connect(g);g.connect(master);o.start(now);o.stop(now+6);
-        });
-        [chord[2]*2,chord[3]*2].forEach((f,i)=>{
-          const t=now+.6+i*1.3,o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;
-          g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.013,t+.08);g.gain.exponentialRampToValueAtTime(.0001,t+2.7);
-          o.connect(g);g.connect(master);o.start(t);o.stop(t+2.8);
-        });n++;
-      };play();timer=setInterval(play,5200);
-    }catch{musicOn=false;}
   }
   const bottle = `<svg viewBox="0 0 220 340" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs><linearGradient id="glass" x1="0" x2="1"><stop stop-color="#468997" stop-opacity=".65"/><stop offset=".25" stop-color="#bbf6e8" stop-opacity=".25"/><stop offset=".6" stop-color="#2b7386" stop-opacity=".16"/><stop offset=".9" stop-color="#a9efdf" stop-opacity=".7"/><stop offset="1" stop-color="#246378" stop-opacity=".8"/></linearGradient><linearGradient id="roll"><stop stop-color="#a58a63"/><stop offset=".3" stop-color="#f0d9a4"/><stop offset=".8" stop-color="#d8b67e"/><stop offset="1" stop-color="#8e6947"/></linearGradient>
@@ -122,6 +100,7 @@
     <path d="M95 91 Q110 99 125 91" fill="none" stroke="#803f31" stroke-width="3" stroke-linecap="round"/>
   </svg>`;
   function heroTitle(value){
+    if(value==='ลองเปิดอยากลองทำไร555')return 'ลองเปิด<br><em>อยากลองทำไร555</em>';
     const i=String(value).indexOf('ใต้ทะเล');
     return i>0 ? esc(value.slice(0,i))+'<br><em>'+esc(value.slice(i))+'</em>' : esc(value);
   }
@@ -132,9 +111,9 @@
     editor=false;window.oceanScene.setVideo(story.video||'');
     window.oceanScene.set(current==='floor'||current==='bottle'||current==='letter'?'floor':current==='end'||current==='quietend'?'end':current==='lock'?'surface':'deep');
     if(current==='lock'){
-      mount(header()+`<section class="hero"><div class="hero-copy"><div class="eyebrow">ผิวน้ำ</div><h1>${heroTitle(story.title)}</h1><p class="lead">${esc(story.recipient)}<br>${esc(story.introText||'ดำดิ่งสู่เรื่องราวที่เก็บไว้ในทะเลแห่งความทรงจำ')}</p><div class="depthscale"><span class="depthline"></span> ระดับน้ำ · 0 เมตร</div></div>
-      <form class="gate-panel" id="gate"><div class="gate-index"><span>01 / ENTRY</span>${icon.lock}</div><h2>${esc(story.gateTitle||'เปิดประตูสู่ทะเล')}</h2><p>${esc(story.welcome||'ใส่รหัสที่ได้รับเพื่อเริ่มการเดินทางของคุณ')}</p><div class="field"><label for="pass">รหัสเข้าสู่เรื่องราว</label><input id="pass" type="password" autocomplete="off" required placeholder="กรอกรหัส"></div><div id="err" class="error" role="alert"></div><button class="primary wide">เริ่มดำดิ่ง <span>↓</span></button></form></section>`+footer());
-      document.getElementById('gate').onsubmit=e=>{e.preventDefault();if(document.getElementById('pass').value!==story.code){document.getElementById('err').textContent='รหัสยังไม่ถูกต้อง ลองอีกครั้งนะ';return;}if(!musicOn)startMusic();tide('timeline');};
+      mount(header()+`<section class="hero"><div class="hero-copy"><h1>${heroTitle(story.title)}</h1><p class="lead">${esc(story.recipient)}<br>${esc(story.introText||'ดำดิ่งสู่เรื่องราวที่เก็บไว้ในทะเลแห่งความทรงจำ')}</p></div>
+      <form class="gate-panel" id="gate"><div class="gate-index" aria-hidden="true">${icon.lock}</div><h2>${esc(story.gateTitle||'เปิดประตูสู่ทะเล')}</h2><p>${esc(story.welcome||'ใส่รหัสที่ได้รับเพื่อเริ่มการเดินทางของคุณ')}</p><div class="field"><label for="pass">รหัสเข้าสู่เรื่องราว</label><input id="pass" type="password" autocomplete="off" required placeholder="กรอกรหัส"></div><div id="err" class="error" role="alert"></div><button class="primary wide">เริ่มดำดิ่ง <span>↓</span></button></form></section>`+footer());
+      document.getElementById('gate').onsubmit=e=>{e.preventDefault();if(document.getElementById('pass').value!==story.code){document.getElementById('err').textContent='รหัสยังไม่ถูกต้อง ลองอีกครั้งนะ';return;}tide('timeline');};
     }else if(current==='timeline'){
       mount(header()+`<section class="scene"><div class="scenehead"><div class="eyebrow">ความทรงจำ</div><h1>${esc(story.timelineTitle||'เส้นทางของเรา')}</h1><p class="muted">${esc(story.timelineHint||'เลื่อนลงไปทีละนิด เพื่อพบความทรงจำที่ซ่อนอยู่')}</p></div><div class="timeline">${story.entries.map(m=>`<article class="memory">${m.image?`<img src="${esc(m.image)}" alt="${esc(m.title)}" loading="lazy">`:''}<div class="date">${esc(m.date)}</div><h3>${esc(m.title)}</h3><p class="muted">${esc(m.text)}</p></article>`).join('')}</div><div class="center"><button class="primary" id="toGallery">ดำลงไปอีก ↓</button></div></section>`+footer());
       document.getElementById('toGallery').onclick=()=>tide('gallery');
@@ -156,7 +135,7 @@
       mount(header()+`<section class="scene center"><div class="scenehead"><div class="eyebrow">จดหมายในขวด</div><h1>ขวดจดหมาย</h1><p class="muted">แตะอีกครั้งเพื่อเปิดจดหมาย</p></div><button class="bottle held" id="openBottle" aria-label="เปิดขวดจดหมาย">${bottle}<span>เปิดจดหมาย</span></button></section>`+footer());
       document.getElementById('openBottle').onclick=e=>{e.currentTarget.classList.add('opening');e.currentTarget.disabled=true;setTimeout(()=>go('letter'),1250);};
     }else if(current==='letter'){
-      mount(header()+`<section class="scene"><article class="paper reveal"><div class="date" style="color:#725238">OCEAN LETTERS · ${esc(story.answerDate)}</div><h2>${esc(story.letterTitle||'ถึงคนพิเศษ')}</h2><div>${esc(story.letter)}</div><div class="actions" style="margin-top:25px"><button class="primary" id="yes">${esc(story.yesLabel||'เป็น')}</button><button class="outline" style="color:#392c28;border-color:#947b57" id="no">${esc(story.noLabel||'ไม่เป็น')}</button></div><div id="choiceNote" role="status"></div></article></section>`+footer());
+      mount(header()+`<section class="scene"><article class="paper reveal"><h2>${esc(story.letterTitle||'ถึงคนพิเศษ')}</h2><div>${esc(story.letter)}</div><div class="actions" style="margin-top:25px"><button class="paper-choice" id="yes">${esc(story.yesLabel||'เป็น')}</button><button class="paper-choice" id="no">${esc(story.noLabel||'ไม่เป็น')}</button></div><div id="choiceNote" role="status"></div></article></section>`+footer());
       document.getElementById('yes').onclick=()=>tide('end');
       document.getElementById('no').onclick=()=>{
         const b=document.getElementById('no');b.textContent=story.yesLabel||'เป็น';b.onclick=()=>tide('end');
@@ -240,13 +219,13 @@
   }
   function chosen(){return drafts.find(d=>d.id===selected);}
   async function enterStudio(){
-    if(!db){try{db=await openStore();const saved=await readStore();if(Array.isArray(saved))drafts=saved;}catch{db=null;}}
+    if(!db){try{db=await openStore();const saved=await readStore();if(Array.isArray(saved))drafts=saved.map(withoutAudio);}catch{db=null;}}
     openEditor();
   }
   function openEditor(keepScroll=false){
     document.body.classList.add('studio-mode');window.oceanScene.setPaused(true);
     const previousScroll=keepScroll?window.scrollY:0;
-    stopMusic();editor=true;preview=false;window.oceanScene.setVideo('');window.oceanScene.set('surface');
+    editor=true;preview=false;window.oceanScene.setVideo('');window.oceanScene.set('surface');
     document.body.classList.remove('gentle');
     if(!drafts.length){drafts.push(fresh());persist();}
     if(!chosen())selected=drafts[0].id;
@@ -274,13 +253,8 @@
       ${section('คำบรรยายฉากเพิ่มเติม',field('คำบรรยายหน้าเข้า','introText',d.introText||'ดำดิ่งสู่เรื่องราวที่เก็บไว้ในทะเลแห่งความทรงจำ')+field('คำแนะนำไทม์ไลน์','timelineHint',d.timelineHint||'เลื่อนลงไปทีละนิด เพื่อพบความทรงจำที่ซ่อนอยู่')+field('หัวข้อก้นทะเล','floorTitle',d.floorTitle||'ข้อความจากก้นทะเล')+field('คำบรรยายก้นทะเล','floorHint',d.floorHint||'มีบางอย่างรอให้คุณเปิดอยู่ตรงนี้')+field('คำแนะนำให้หยิบขวด','bottleHint',d.bottleHint||'แตะที่ขวดเพื่อหยิบขึ้นมา'))}
       ${section('บรรยากาศ',field('สีเน้นของปุ่มและข้อความ','accent',d.accent||'#a8d9cc','color')+`<div class="field"><label>การเคลื่อนไหว<select data-key="motion" data-scope="story"><option value="normal" ${d.motion!=='gentle'?'selected':''}>ปกติ</option><option value="gentle" ${d.motion==='gentle'?'selected':''}>เบาลง</option></select></label></div>
       <div class="field"><label>วิดีโอพื้นหลัง MP4<input type="file" accept="video/mp4" data-upload="video"></label></div>${d.video?'<button class="outline" data-action="delvideo">ใช้วิดีโอเริ่มต้น</button>':''}<p class="muted small">ใช้วิดีโอสั้นไม่เกิน 12 MB เพื่อให้เปิดบนมือถือได้คล่อง</p>`)}
-      ${section('เพลงประกอบ',`<p class="muted small">เลือก MP3, M4A, WAV หรือไฟล์เสียงที่เบราว์เซอร์รองรับ</p>
-      <div class="field"><label>${d.music?'เปลี่ยนไฟล์เสียง':'เลือกไฟล์เสียง'}<input type="file" accept=".mp3,.m4a,.wav,.aac,.ogg,audio/mpeg,audio/mp4,audio/wav,audio/*" data-upload="music"></label></div>
-      <div id="musicFeedback" class="upload-feedback" role="status">${d.music?'เพิ่มเพลงแล้ว · '+esc(d.musicName||'ไฟล์เสียงที่บันทึกไว้'):'ยังใช้เพลงบรรเลงเริ่มต้น'}</div>
-      ${d.music?`<audio class="audio-preview" controls preload="metadata" src="${esc(d.music)}"></audio><button class="outline" data-action="delmusic">ใช้เพลงเริ่มต้น</button>`:''}
-      <p class="muted small">ไฟล์เสียงไม่เกิน 12 MiB และไฟล์เรื่องรวมไม่เกิน 24 MiB</p>`+field('ระดับเสียง 0 ถึง 100','volume',d.volume??55,'number'))}
       ${section('ดูตัวอย่างและเผยแพร่',`<div class="row"><button class="primary" data-action="preview">ดูตัวอย่าง</button><button class="outline" data-action="share">เตรียมเผยแพร่</button><button class="outline" data-action="export">สำรองไฟล์</button></div>
-      <p class="notice">เตรียมไฟล์เรื่องราวแล้วอัปโหลดไปยัง GitHub Pages เพื่อใช้ลิงก์สั้น ไฟล์ที่เผยแพร่ในคลังสาธารณะจะมีรูป เพลง และรหัสอยู่ด้วย ผู้ที่เข้าถึงไฟล์ได้สามารถอ่านข้อมูลได้</p>
+      <p class="notice">เตรียมไฟล์เรื่องราวแล้วอัปโหลดไปยัง GitHub Pages เพื่อใช้ลิงก์สั้น ไฟล์ที่เผยแพร่ในคลังสาธารณะจะมีรูปและรหัสอยู่ด้วย ผู้ที่เข้าถึงไฟล์ได้สามารถอ่านข้อมูลได้</p>
       <div id="shareout"></div>`)}
       <div class="row"><button class="outline danger" data-action="deletedraft">ลบเรื่องนี้</button></div><div class="status" id="status" role="status">บันทึกบนอุปกรณ์นี้</div>
       </div></div></div>`);
@@ -292,10 +266,6 @@
     app.querySelectorAll('[data-section]').forEach(el=>el.addEventListener('toggle',()=>expanded.set(el.dataset.section,el.open)));
     app.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>action(b.dataset.action,b.dataset));
     app.querySelectorAll('[data-upload]').forEach(el=>el.onchange=()=>upload(el,d));
-    app.querySelector('.audio-preview')?.addEventListener('error',()=>{
-      const feedback=document.getElementById('musicFeedback');
-      if(feedback)feedback.textContent='เบราว์เซอร์เล่นไฟล์นี้ไม่ได้ กรุณาเลือก MP3 หรือ M4A อีกครั้ง';
-    });
     document.getElementById('import').onchange=async e=>{
       try{const data=JSON.parse(await e.target.files[0].text());validate(data);data.id=uid();drafts.push(data);selected=data.id;persist();openEditor();}
       catch{status('นำเข้าไม่ได้ กรุณาเลือกไฟล์สำรองจาก Ocean Letters');}
@@ -315,7 +285,7 @@
   }
   function validate(d){
     if(!d||typeof d.title!=='string'||typeof d.code!=='string'||!Array.isArray(d.entries)||!Array.isArray(d.gallery)||typeof d.answerDate!=='string'||typeof d.letter!=='string')throw Error('invalid');
-    return d;
+    return withoutAudio(d);
   }
   function action(name,data){
     const d=chosen(),i=+data.index;
@@ -327,7 +297,6 @@
     else if(name==='down'&&i<d.entries.length-1){[d.entries[i+1],d.entries[i]]=[d.entries[i],d.entries[i+1]];}
     else if(name==='clearimage'){d.entries[i].image='';}
     else if(name==='delgallery'){d.gallery.splice(i,1);}
-    else if(name==='delmusic'){d.music='';d.musicName='';}
     else if(name==='delvideo'){d.video='';}
     else if(name==='deletedraft'){if(!confirm('ลบเรื่องนี้ออกจากอุปกรณ์ใช่ไหม?'))return;drafts=drafts.filter(x=>x.id!==selected);selected=drafts[0]?.id;}
     else if(name==='preview'){if(!ready(d))return;story=structuredClone(d);preview=true;current='lock';render();window.scrollTo(0,0);return;}
@@ -339,7 +308,7 @@
     if(!d.code.trim()||!d.title.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(d.answerDate)){status('กรุณาระบุชื่อเรื่อง รหัส และวันที่คำตอบให้ครบ');return false;}return true;
   }
   function download(d){
-    const url=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));
+    const url=URL.createObjectURL(new Blob([JSON.stringify(withoutAudio({...d}))],{type:'application/json'}));
     const a=document.createElement('a');a.href=url;a.download='ocean-letter.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function readFile(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}
@@ -358,19 +327,9 @@
     try{
       const files=[...el.files];if(!files.length)return;
       status('กำลังเตรียมไฟล์…');
-      if(el.dataset.upload==='music'||el.dataset.upload==='video'){
-        const feedback=el.dataset.upload==='music'?document.getElementById('musicFeedback'):null;
-        const fail=message=>{if(feedback)feedback.textContent=message;status(message);el.value='';};
-        if(files[0].size>12*1024*1024){fail('ไฟล์ใหญ่เกิน 12 MiB กรุณาเลือกไฟล์ที่เล็กลง');return;}
-        if(feedback)feedback.textContent='กำลังอ่านไฟล์ '+files[0].name+'…';
-        const data=await readFile(files[0]);
-        if(el.dataset.upload==='music'){
-          // Some mobile file providers supply an empty or generic MIME type.
-          const ext=files[0].name.split('.').pop().toLowerCase();
-          const types={mp3:'audio/mpeg',m4a:'audio/mp4',wav:'audio/wav',aac:'audio/aac',ogg:'audio/ogg'};
-          d.music=data.replace(/^data:[^;]*;base64,/, 'data:'+(types[ext]||files[0].type||'audio/mpeg')+';base64,');
-          d.musicName=files[0].name;
-        }else d.video=data;
+      if(el.dataset.upload==='video'){
+        if(files[0].size>12*1024*1024){status('วิดีโอใหญ่เกิน 12 MB กรุณาเลือกไฟล์ที่เล็กลง');el.value='';return;}
+        d.video=await readFile(files[0]);
       }else{
         const imgs=await Promise.all(files.map(imageData));
         if(el.dataset.upload==='entry')d.entries[+el.dataset.index].image=imgs[0];else d.gallery.push(...imgs);
@@ -378,14 +337,13 @@
       persist();openEditor(true);
     }catch{
       const message='อ่านไฟล์ไม่ได้ กรุณาดาวน์โหลดไฟล์ลงเครื่องแล้วเลือกอีกครั้ง';
-      const feedback=document.getElementById('musicFeedback');if(feedback)feedback.textContent=message;
       status(message);el.value='';
     }
   }
   const to64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
   const from64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   async function encode(d){
-    const raw=new TextEncoder().encode(JSON.stringify(d));
+    const raw=new TextEncoder().encode(JSON.stringify(withoutAudio({...d})));
     if(typeof CompressionStream!=='undefined'){
       const stream=new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
       return 'z'+to64(new Uint8Array(await new Response(stream).arrayBuffer()));
@@ -407,8 +365,8 @@
     try{
       const slug=String(d.slug||'').trim().toLowerCase();
       if(!/^[a-z0-9][a-z0-9-]{0,47}$/.test(slug)){out.textContent='กรุณาตั้งชื่อท้ายลิงก์ด้วย a-z, 0-9 หรือขีดกลาง 1 ถึง 48 ตัว';return;}
-      const json=JSON.stringify({...d,slug});
-      if(new Blob([json]).size>24*1024*1024){out.textContent='ไฟล์เรื่องใหญ่เกิน 24 MB กรุณาลดจำนวนรูปหรือขนาดเพลงและวิดีโอ';return;}
+      const json=JSON.stringify({...withoutAudio({...d}),slug});
+      if(new Blob([json]).size>24*1024*1024){out.textContent='ไฟล์เรื่องใหญ่เกิน 24 MB กรุณาลดจำนวนรูปหรือขนาดวิดีโอ';return;}
       const base=location.hostname==='vivitt0.github.io'?location.origin+'/ocean-letters-surprise/':'https://vivitt0.github.io/ocean-letters-surprise/';
       const url=new URL(base);url.searchParams.set('story',slug);
       out.innerHTML=`<div class="publish-guide"><h3>เผยแพร่เรื่องราว</h3><ol>
@@ -442,7 +400,7 @@
         const result=document.getElementById('portableResult');result.hidden=false;result.textContent='กำลังเตรียมลิงก์…';
         try{
           const payload=await encode(d), portable=new URL(base);portable.hash='story='+payload;
-          if(portable.href.length>16000){result.textContent='เรื่องนี้ยาวเกินสำหรับลิงก์พกพา กรุณาใช้วิธีอัปโหลดไฟล์ หรือเอารูปและเพลงบางส่วนออก';return;}
+          if(portable.href.length>16000){result.textContent='เรื่องนี้ยาวเกินสำหรับลิงก์พกพา กรุณาใช้วิธีอัปโหลดไฟล์ หรือเอารูปบางส่วนออก';return;}
           result.innerHTML='<label>ลิงก์พกพา<textarea class="linkfield" readonly></textarea></label><span>ลิงก์นี้มีข้อมูลเรื่องและรหัสอยู่ด้วย แอปแชตบางตัวอาจตัดลิงก์ยาว</span>';
           const box=result.querySelector('textarea');box.value=portable.href;box.focus();box.select();
         }catch{result.textContent='สร้างลิงก์พกพาไม่ได้ กรุณาใช้ไฟล์เรื่องราว';}

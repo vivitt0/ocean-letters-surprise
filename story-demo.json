@@ -1,7 +1,7 @@
 {
   "id": "demo",
   "slug": "demo",
-  "title": "จดหมายใต้ทะเลลึก",
+  "title": "ลองเปิดอยากลองทำไร555",
   "recipient": "ถึงคนพิเศษ",
   "code": "1234",
   "answerDate": "2027-02-14",
@@ -17,9 +17,7 @@
   "noLabel": "ไม่เป็น",
   "ending": "ขอบคุณนะ",
   "endText": "ขอบคุณที่เดินทางผ่านทะเลแห่งความทรงจำด้วยกัน",
-  "music": "",
   "video": "",
-  "volume": 55,
   "accent": "#a8d9cc",
   "motion": "normal",
   "entries": [
