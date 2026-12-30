@@ -2,7 +2,7 @@
   const canvas = document.getElementById('ocean');
   const ctx = canvas.getContext('2d');
   const video = document.getElementById('oceanVideo');
-  let videoReady = false, currentVideo = '';
+  let videoReady = false, currentVideo = '', paused = false;
   if(video){
     video.addEventListener('loadeddata',()=>{videoReady=true;document.body.classList.add('film-ready');});
     video.addEventListener('error',()=>{videoReady=false;document.body.classList.remove('film-ready');});
@@ -26,6 +26,12 @@
   }
   addEventListener('resize', resize); resize();
   window.oceanScene = {
+    setPaused(value){
+      paused=value;
+      if(!video)return;
+      if(value)video.pause();
+      else if(!reduced.matches)video.play().catch(()=>{});
+    },
     set(value) {
       if(mode!==value){mode=value;modeStarted=performance.now();}
       document.body.dataset.oceanMode=value;
@@ -39,7 +45,7 @@
       video.removeAttribute('src');
       video.querySelectorAll('source').forEach(s=>s.remove());
       video.src=next;video.load();
-      if(!reduced.matches)video.play().catch(()=>{});
+      if(!reduced.matches&&!paused)video.play().catch(()=>{});
     },
     get mode() { return mode; }
   };
@@ -62,6 +68,7 @@
     ctx.restore();
   }
   function frame(ms) {
+    if(paused){ctx.clearRect(0,0,w,h);requestAnimationFrame(frame);return;}
     if (ms-last < 32 && !reduced.matches) { requestAnimationFrame(frame); return; }
     last=ms; const t = reduced.matches ? 0 : ms/1000*(document.body.classList.contains('gentle')?.35:1);
     const target = mode === 'floor' ? 1 : mode === 'deep' ? .72 : mode === 'end' ? .05 :

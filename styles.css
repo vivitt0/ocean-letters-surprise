@@ -145,3 +145,61 @@ body[data-ocean-mode=deep] .ocean-film{filter:brightness(calc(.88 - var(--dive,0
 }
 @media(max-width:350px){.brand small{display:none}.shell{padding:0 14px}.memory h3{font-size:16px}}
 @media(prefers-reduced-motion:reduce){.tide-overlay{display:none}.crab-scene.appear{opacity:1;transform:translate(-50%,0)}.memory.waiting{opacity:1;transform:none}}
+
+/* The studio stays still while the story retains its moving sea. */
+.studio-mode{background:#101b20}
+.studio-mode .ocean-film,.studio-mode #ocean,.studio-mode .grain{display:none}
+.studio-mode .topbar{height:64px}
+.studio-mode .editor{padding-top:24px}
+.studio-mode .editor h1{font-size:clamp(32px,4vw,48px);margin:8px 0}
+.studio-mode .editor>p{margin:8px 0 16px}
+.studio-mode .editor .card{background:#152328;box-shadow:none;border-color:#34454a}
+.studio-mode .studio-actions{margin:16px 0}
+.studio-mode .section summary{min-height:56px;font-weight:500}
+.studio-mode .field{margin:16px 0}
+.studio-mode .field input,.studio-mode .field textarea,.studio-mode .field select{background:#101b20}
+.upload-feedback{font-size:15px;line-height:1.6;color:var(--ink);overflow-wrap:anywhere}
+.audio-preview{display:block;width:100%;max-width:420px;margin:12px 0 16px}
+.eyebrow,.gate-index,.depthscale,.brand small,.foot span:first-child{letter-spacing:0;text-transform:none}
+.eyebrow{font-family:OceanSans,system-ui,sans-serif;font-size:14px;font-weight:500}
+.hero h1{line-height:1.3;text-shadow:none}
+.gate-panel{background:rgba(5,23,32,.5)}
+.date{letter-spacing:0;font-variant-numeric:tabular-nums}
+.memory{backdrop-filter:none;z-index:1}
+.floor-scene{min-height:calc(100svh - 180px);display:flex;flex-direction:column;justify-content:space-between}
+.bottle.resting{width:min(280px,75vw);margin:20px auto 6vh}
+.bottle.resting svg{width:100%;height:260px;animation:none;transform:rotate(55deg) scale(.82);filter:drop-shadow(2px 5px 5px #06191b88)}
+.bottle.resting:after{content:"";position:absolute;bottom:36px;left:18%;width:66%;height:16px;border-radius:50%;background:#08171988;filter:blur(7px);pointer-events:none}
+.floor-scene .bottle.resting{transform:translateY(24px)}
+.bottle.held svg{width:min(52vw,240px)}
+.bottle.opening svg{animation:none;filter:none}
+.bottle.opening .cork{transform-box:fill-box;transform-origin:center;animation:corkLift 1.2s ease-in both}
+.bottle.opening .scroll-roll{transform-box:fill-box;transform-origin:center;animation:scrollLift 1.2s .25s ease-in both}
+.bottle.opening span{opacity:0}
+@keyframes corkLift{0%,15%{transform:translateY(0)}55%{transform:translateY(-45px) rotate(-12deg);opacity:1}100%{transform:translateY(-85px) rotate(-20deg);opacity:0}}
+@keyframes scrollLift{0%{opacity:1}70%{opacity:1}100%{transform:translateY(-130px) scale(.75);opacity:0}}
+.paper.reveal{transform-origin:top;animation:unroll .85s ease both}
+@keyframes unroll{from{opacity:0;transform:perspective(800px) rotateX(-18deg) scaleY(.72)}to{opacity:1;transform:none}}
+.tide-overlay svg{opacity:.88}
+.tide-overlay img:nth-of-type(3n){animation-name:photoTideFar;opacity:.9}
+.tide-overlay img:nth-of-type(3n + 1){animation-name:photoTideNear}
+@keyframes photoTideFar{0%{opacity:0;transform:translate(-35vw,65vh) scale(.78) rotate(-12deg)}30%,65%{opacity:.85;transform:scale(.78) rotate(-5deg)}100%{opacity:0;transform:translate(55vw,-65vh) scale(.78) rotate(8deg)}}
+@keyframes photoTideNear{0%{opacity:0;transform:translate(-65vw,80vh) scale(1.08) rotate(-20deg)}30%,65%{opacity:1;transform:scale(1.08) rotate(4deg)}100%{opacity:0;transform:translate(70vw,-80vh) scale(1.08) rotate(18deg)}}
+@media(max-width:760px){
+  .timeline:before,.timeline:after{left:50%}
+  .memory,.memory:nth-child(even){width:84%;padding:12px;margin:24px 0 40px}
+  .memory:nth-child(even){margin-left:16%}
+  .memory:nth-child(odd):after{left:calc(59.52% - 5px);right:auto;top:-19px}
+  .memory:nth-child(even):after{left:calc(40.48% - 5px);right:auto;top:-19px}
+  .memory img{aspect-ratio: 5/3;margin-bottom:12px}
+  .memory h3{font-size:21px}
+  .memory p{font-size:16px;line-height:1.7}
+  .memory .date{font-size:12px}
+  .studio-mode .studio-actions{top:0;background:#101b20}
+  .floor-scene{min-height:calc(100svh - 160px)}
+  .bottle.resting svg{height:220px}
+}
+@media(prefers-reduced-motion:reduce){
+  .bottle.resting svg{transform:rotate(55deg) scale(.82)}
+  .bottle.opening .cork,.bottle.opening .scroll-roll,.paper.reveal{animation:none!important}
+}
