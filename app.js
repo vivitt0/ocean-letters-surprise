@@ -14,18 +14,22 @@
     welcome:'ใส่รหัสที่ได้รับเพื่อเริ่มการเดินทางของคุณ', gateTitle:'เปิดประตูสู่ทะเล',
     timelineTitle:'เส้นทางของเรา', dateTitle:'อยากให้วันไหนเป็นวันของเรา?',
     dateHint:'ลองเลือกวัน เดือน ปี ที่คุณคิดว่าใช่', wrongDate:'ยังไม่ใช่วันนั้น ลองเลือกอีกครั้งนะ',
-    letterTitle:'ถึงคนพิเศษ', yesLabel:'เป็น', noLabel:'ไม่เป็น', endText:'ขอบคุณที่เดินทางผ่านทะเลแห่งความทรงจำด้วยกัน', entries:[
+    letterTitle:'ถึงคนพิเศษ', yesLabel:'เป็น', noLabel:'ไม่เป็น', endText:'', entries:[
       {id:uid(),date:'2025-01-01',title:'วันแรกที่ได้รู้จักกัน',text:'จุดเริ่มต้นของเรื่องราวเล็ก ๆ ของเรา',image:'ocean-poster.webp'},
       {id:uid(),date:'2025-02-14',title:'ความทรงจำที่อยากเก็บไว้',text:'อีกหนึ่งวันที่อยากให้ทะเลแห่งนี้จดจำ',image:'ocean-floor.webp'}
     ], gallery:[]
   });
   let drafts, selected, story, preview=false, current='lock', editor=false, transitioning=false;
   try { drafts=JSON.parse(localStorage.getItem(storageKey)||'[]'); if(!Array.isArray(drafts)) drafts=[]; } catch { drafts=[]; }
-  function withoutAudio(d){
-    if(d&&typeof d==='object'){delete d.music;delete d.musicName;delete d.volume;delete d.audio;}
+  function normalizeStory(d){
+    if(d&&typeof d==='object'){delete d.music;delete d.musicName;delete d.volume;delete d.audio;if('endText' in d)d.endText=endCaption(d.endText);}
     return d;
   }
-  drafts=drafts.map(withoutAudio);
+  function endCaption(value){
+    const text=String(value??'').trim();
+    return text==='ขอบคุณที่เดินทางผ่านทะเลแห่งความทรงจำด้วยกัน'?'':text;
+  }
+  drafts=drafts.map(normalizeStory);
   let db, saveQueue=Promise.resolve(), saveVersion=0, saveTimer;
   function openStore(){return new Promise((resolve,reject)=>{
     const r=indexedDB.open('ocean-letters-studio',1);
@@ -109,7 +113,7 @@
     document.documentElement.style.setProperty('--accent',/^#[0-9a-f]{6}$/i.test(story.accent||'')?story.accent:'#9de7dc');
     document.body.classList.toggle('gentle',story.motion==='gentle');
     editor=false;window.oceanScene.setVideo(story.video||'');
-    window.oceanScene.set(current==='floor'||current==='bottle'||current==='letter'?'floor':current==='end'||current==='quietend'?'end':current==='lock'?'surface':'deep');
+    window.oceanScene.set(current==='floor'||current==='bottle'||current==='letter'?'floor':current==='end'?'end':current==='lock'?'surface':'deep');
     if(current==='lock'){
       mount(header()+`<section class="hero"><div class="hero-copy"><h1>${heroTitle(story.title)}</h1><p class="lead">${esc(story.recipient)}<br>${esc(story.introText||'ดำดิ่งสู่เรื่องราวที่เก็บไว้ในทะเลแห่งความทรงจำ')}</p></div>
       <form class="gate-panel" id="gate"><div class="gate-index" aria-hidden="true">${icon.lock}</div><h2>${esc(story.gateTitle||'เปิดประตูสู่ทะเล')}</h2><p>${esc(story.welcome||'ใส่รหัสที่ได้รับเพื่อเริ่มการเดินทางของคุณ')}</p><div class="field"><label for="pass">รหัสเข้าสู่เรื่องราว</label><input id="pass" type="password" autocomplete="off" required placeholder="กรอกรหัส"></div><div id="err" class="error" role="alert"></div><button class="primary wide">เริ่มดำดิ่ง <span>↓</span></button></form></section>`+footer());
@@ -133,17 +137,16 @@
       };
     }else if(current==='bottle'){
       mount(header()+`<section class="scene center"><div class="scenehead"><div class="eyebrow">จดหมายในขวด</div><h1>ขวดจดหมาย</h1><p class="muted">แตะอีกครั้งเพื่อเปิดจดหมาย</p></div><button class="bottle held" id="openBottle" aria-label="เปิดขวดจดหมาย">${bottle}<span>เปิดจดหมาย</span></button></section>`+footer());
-      document.getElementById('openBottle').onclick=e=>{e.currentTarget.classList.add('opening');e.currentTarget.disabled=true;setTimeout(()=>go('letter'),1250);};
+      document.getElementById('openBottle').onclick=e=>{e.currentTarget.classList.add('opening');e.currentTarget.disabled=true;setTimeout(()=>tide('letter'),matchMedia('(prefers-reduced-motion: reduce)').matches?0:1250);};
     }else if(current==='letter'){
-      mount(header()+`<section class="scene"><article class="paper reveal"><h2>${esc(story.letterTitle||'ถึงคนพิเศษ')}</h2><div>${esc(story.letter)}</div><div class="actions" style="margin-top:25px"><button class="paper-choice" id="yes">${esc(story.yesLabel||'เป็น')}</button><button class="paper-choice" id="no">${esc(story.noLabel||'ไม่เป็น')}</button></div><div id="choiceNote" role="status"></div></article></section>`+footer());
+      mount(header()+`<section class="scene"><article class="paper reveal"><h2>${esc(story.letterTitle||'ถึงคนพิเศษ')}</h2><div>${esc(story.letter)}</div><div class="actions" style="margin-top:25px"><button class="paper-choice" id="yes">${esc(story.yesLabel||'เป็น')}</button><button class="paper-choice" id="no">${esc(story.noLabel||'ไม่เป็น')}</button></div></article></section>`+footer());
       document.getElementById('yes').onclick=()=>tide('end');
       document.getElementById('no').onclick=()=>{
         const b=document.getElementById('no');b.textContent=story.yesLabel||'เป็น';b.onclick=()=>tide('end');
-        const note=document.getElementById('choiceNote');note.innerHTML='<p>ถ้าเปลี่ยนใจ ค่อยกดอีกครั้งได้นะ</p><button class="paper-link" id="finishQuiet">ขอจบการเดินทางตรงนี้</button>';
-        document.getElementById('finishQuiet').onclick=()=>tide('quietend');
       };
     }else{
-      mount(header()+`<section class="hero center" style="display:flex;justify-content:center"><div class="reveal"><div class="eyebrow" style="justify-content:center">กลับสู่ผิวน้ำ</div><h1 class="endtitle">${esc(current==='quietend'?'ขอบคุณที่แวะมานะ':story.ending)}</h1><p class="lead">${esc(current==='quietend'?'ขอให้มีวันที่ดีนะ':story.endText||'ขอบคุณที่เดินทางผ่านทะเลแห่งความทรงจำด้วยกัน')}</p><button class="outline" id="again">เริ่มอีกครั้ง</button></div></section>`+footer());
+      const caption=endCaption(story.endText);
+      mount(header()+`<section class="hero center" style="display:flex;justify-content:center"><div class="reveal"><div class="eyebrow" style="justify-content:center">กลับสู่ผิวน้ำ</div><h1 class="endtitle">${esc(story.ending)}</h1>${caption?`<p class="lead">${esc(caption)}</p>`:''}<button class="outline" id="again">เริ่มอีกครั้ง</button></div></section>`+footer());
       document.getElementById('again').onclick=()=>go('lock');
     }
   }
@@ -184,7 +187,7 @@
       </svg>`;
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const surge=document.getElementById('surgeVideo');
-    if(!reduced&&s!=='end'&&s!=='quietend'&&surge){
+    if(!reduced&&surge){
       surge.className='surge-film';w.prepend(surge);
       surge.currentTime=0;
       surge.onplaying=()=>{if(surge.parentElement===w)w.classList.add('has-surge');};
@@ -193,7 +196,7 @@
     if(s==='gallery')images.slice(0,8).forEach((src,i)=>{
       const img=document.createElement('img');img.src=src;img.alt='';img.style.setProperty('--i',i);img.style.setProperty('--row',i%3);w.append(img);
     });
-    if(s==='end'||s==='quietend'){
+    if(s==='end'){
       w.classList.add('surface-rise');
       for(let i=0;i<24;i++){
         const bubble=document.createElement('span');bubble.className='rise-bubble';
@@ -219,7 +222,7 @@
   }
   function chosen(){return drafts.find(d=>d.id===selected);}
   async function enterStudio(){
-    if(!db){try{db=await openStore();const saved=await readStore();if(Array.isArray(saved))drafts=saved.map(withoutAudio);}catch{db=null;}}
+    if(!db){try{db=await openStore();const saved=await readStore();if(Array.isArray(saved))drafts=saved.map(normalizeStory);}catch{db=null;}}
     openEditor();
   }
   function openEditor(keepScroll=false){
@@ -249,7 +252,7 @@
       ${section('ไทม์ไลน์',entries+'<button class="outline wide" data-action="addentry">+ เพิ่มความทรงจำ</button>')}
       ${section('รูปที่ไหลมาตามคลื่น',d.gallery.map((s,i)=>`<div class="entry"><img class="thumb" src="${esc(s)}" alt="รูปคลื่น ${i+1}"><button class="outline danger" data-action="delgallery" data-index="${i}">ลบรูป</button></div>`).join('')+'<div class="field"><label>เพิ่มรูปจากเครื่อง<input type="file" accept="image/*" multiple data-upload="gallery"></label></div><p class="small muted">หากไม่มีรูปในส่วนนี้ ระบบจะใช้รูปจากไทม์ไลน์</p>')}
       ${section('วันที่และจดหมาย',field('วันที่คำตอบที่ถูกต้อง','answerDate',d.answerDate,'date')+field('ข้อความบนกระดาษ','letter',d.letter,'area')+field('ข้อความฉากจบ','ending',d.ending))}
-      ${section('ข้อความในแต่ละฉาก',field('หัวข้อหน้าเข้า','gateTitle',d.gateTitle||'เปิดประตูสู่ทะเล')+field('คำแนะนำหน้าเข้า','welcome',d.welcome||'ใส่รหัสที่ได้รับเพื่อเริ่มการเดินทางของคุณ')+field('หัวข้อไทม์ไลน์','timelineTitle',d.timelineTitle||'เส้นทางของเรา')+field('คำถามวันที่','dateTitle',d.dateTitle||'อยากให้วันไหนเป็นวันของเรา?')+field('คำแนะนำวันที่','dateHint',d.dateHint||'ลองเลือกวัน เดือน ปี ที่คุณคิดว่าใช่')+field('ข้อความเมื่อวันที่ผิด','wrongDate',d.wrongDate||'ยังไม่ใช่วันนั้น ลองอีกครั้งนะ')+field('คำขึ้นต้นจดหมาย','letterTitle',d.letterTitle||'ถึงคนพิเศษ')+field('ปุ่มตอบรับ','yesLabel',d.yesLabel||'เป็น')+field('ปุ่มปฏิเสธ','noLabel',d.noLabel||'ไม่เป็น')+field('คำบรรยายตอนจบ','endText',d.endText||'ขอบคุณที่เดินทางผ่านทะเลแห่งความทรงจำด้วยกัน','area'))}
+      ${section('ข้อความในแต่ละฉาก',field('หัวข้อหน้าเข้า','gateTitle',d.gateTitle||'เปิดประตูสู่ทะเล')+field('คำแนะนำหน้าเข้า','welcome',d.welcome||'ใส่รหัสที่ได้รับเพื่อเริ่มการเดินทางของคุณ')+field('หัวข้อไทม์ไลน์','timelineTitle',d.timelineTitle||'เส้นทางของเรา')+field('คำถามวันที่','dateTitle',d.dateTitle||'อยากให้วันไหนเป็นวันของเรา?')+field('คำแนะนำวันที่','dateHint',d.dateHint||'ลองเลือกวัน เดือน ปี ที่คุณคิดว่าใช่')+field('ข้อความเมื่อวันที่ผิด','wrongDate',d.wrongDate||'ยังไม่ใช่วันนั้น ลองอีกครั้งนะ')+field('คำขึ้นต้นจดหมาย','letterTitle',d.letterTitle||'ถึงคนพิเศษ')+field('ปุ่มตอบรับ','yesLabel',d.yesLabel||'เป็น')+field('ปุ่มปฏิเสธ','noLabel',d.noLabel||'ไม่เป็น')+field('คำบรรยายตอนจบ (เว้นว่างได้)','endText',endCaption(d.endText),'area'))}
       ${section('คำบรรยายฉากเพิ่มเติม',field('คำบรรยายหน้าเข้า','introText',d.introText||'ดำดิ่งสู่เรื่องราวที่เก็บไว้ในทะเลแห่งความทรงจำ')+field('คำแนะนำไทม์ไลน์','timelineHint',d.timelineHint||'เลื่อนลงไปทีละนิด เพื่อพบความทรงจำที่ซ่อนอยู่')+field('หัวข้อก้นทะเล','floorTitle',d.floorTitle||'ข้อความจากก้นทะเล')+field('คำบรรยายก้นทะเล','floorHint',d.floorHint||'มีบางอย่างรอให้คุณเปิดอยู่ตรงนี้')+field('คำแนะนำให้หยิบขวด','bottleHint',d.bottleHint||'แตะที่ขวดเพื่อหยิบขึ้นมา'))}
       ${section('บรรยากาศ',field('สีเน้นของปุ่มและข้อความ','accent',d.accent||'#a8d9cc','color')+`<div class="field"><label>การเคลื่อนไหว<select data-key="motion" data-scope="story"><option value="normal" ${d.motion!=='gentle'?'selected':''}>ปกติ</option><option value="gentle" ${d.motion==='gentle'?'selected':''}>เบาลง</option></select></label></div>
       <div class="field"><label>วิดีโอพื้นหลัง MP4<input type="file" accept="video/mp4" data-upload="video"></label></div>${d.video?'<button class="outline" data-action="delvideo">ใช้วิดีโอเริ่มต้น</button>':''}<p class="muted small">ใช้วิดีโอสั้นไม่เกิน 12 MB เพื่อให้เปิดบนมือถือได้คล่อง</p>`)}
@@ -285,7 +288,7 @@
   }
   function validate(d){
     if(!d||typeof d.title!=='string'||typeof d.code!=='string'||!Array.isArray(d.entries)||!Array.isArray(d.gallery)||typeof d.answerDate!=='string'||typeof d.letter!=='string')throw Error('invalid');
-    return withoutAudio(d);
+    return normalizeStory(d);
   }
   function action(name,data){
     const d=chosen(),i=+data.index;
@@ -308,7 +311,7 @@
     if(!d.code.trim()||!d.title.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(d.answerDate)){status('กรุณาระบุชื่อเรื่อง รหัส และวันที่คำตอบให้ครบ');return false;}return true;
   }
   function download(d){
-    const url=URL.createObjectURL(new Blob([JSON.stringify(withoutAudio({...d}))],{type:'application/json'}));
+    const url=URL.createObjectURL(new Blob([JSON.stringify(normalizeStory({...d}))],{type:'application/json'}));
     const a=document.createElement('a');a.href=url;a.download='ocean-letter.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
   function readFile(file){return new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});}
@@ -343,7 +346,7 @@
   const to64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');};
   const from64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
   async function encode(d){
-    const raw=new TextEncoder().encode(JSON.stringify(withoutAudio({...d})));
+    const raw=new TextEncoder().encode(JSON.stringify(normalizeStory({...d})));
     if(typeof CompressionStream!=='undefined'){
       const stream=new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
       return 'z'+to64(new Uint8Array(await new Response(stream).arrayBuffer()));
@@ -365,7 +368,7 @@
     try{
       const slug=String(d.slug||'').trim().toLowerCase();
       if(!/^[a-z0-9][a-z0-9-]{0,47}$/.test(slug)){out.textContent='กรุณาตั้งชื่อท้ายลิงก์ด้วย a-z, 0-9 หรือขีดกลาง 1 ถึง 48 ตัว';return;}
-      const json=JSON.stringify({...withoutAudio({...d}),slug});
+      const json=JSON.stringify({...normalizeStory({...d}),slug});
       if(new Blob([json]).size>24*1024*1024){out.textContent='ไฟล์เรื่องใหญ่เกิน 24 MB กรุณาลดจำนวนรูปหรือขนาดวิดีโอ';return;}
       const base=location.hostname==='vivitt0.github.io'?location.origin+'/ocean-letters-surprise/':'https://vivitt0.github.io/ocean-letters-surprise/';
       const url=new URL(base);url.searchParams.set('story',slug);
