@@ -1,6 +1,13 @@
 (() => {
   const canvas = document.getElementById('ocean');
   const ctx = canvas.getContext('2d');
+  const video = document.getElementById('oceanVideo');
+  let videoReady = false, currentVideo = '';
+  if(video){
+    video.addEventListener('loadeddata',()=>{videoReady=true;document.body.classList.add('film-ready');});
+    video.addEventListener('error',()=>{videoReady=false;document.body.classList.remove('film-ready');});
+    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)video.play().catch(()=>{});
+  }
   let w = 0, h = 0, depth = 0, mode = 'surface', last = 0, modeStarted = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let seed = 284;
@@ -19,7 +26,21 @@
   }
   addEventListener('resize', resize); resize();
   window.oceanScene = {
-    set(value) { if(mode!==value){mode=value;modeStarted=performance.now();} if(reduced.matches)requestAnimationFrame(frame); },
+    set(value) {
+      if(mode!==value){mode=value;modeStarted=performance.now();}
+      document.body.dataset.oceanMode=value;
+      if(reduced.matches)requestAnimationFrame(frame);
+    },
+    setVideo(src){
+      if(!video)return;
+      const next=src||'ocean-loop.mp4';
+      if(currentVideo===next)return;
+      currentVideo=next;
+      video.removeAttribute('src');
+      video.querySelectorAll('source').forEach(s=>s.remove());
+      video.src=next;video.load();
+      if(!reduced.matches)video.play().catch(()=>{});
+    },
     get mode() { return mode; }
   };
   function drawFish(x,y,s,dir,t,p) {
@@ -47,6 +68,18 @@
       Math.min(.72, .18 + scrollY / Math.max(innerHeight*5,1));
     depth += (target-depth)*.045;
     ctx.clearRect(0,0,w,h);
+    if(videoReady){
+      if(mode==='end'){
+        const elapsed=reduced.matches?3:Math.max(0,(ms-modeStarted)/1000);
+        for(let i=0;i<36;i++){
+          const p=i*.618, x=w*(.5+Math.sin(p*8)*.36), y=((p*.19+elapsed*(.12+(i%4)*.018))%1.35-.15)*h;
+          ctx.globalAlpha=.55;drawFish(x,y,(12+i%5*4)*Math.min(1,w/650),i%5===0?-1:1,t,p);
+        }
+        ctx.globalAlpha=1;
+      }
+      if(!reduced.matches)requestAnimationFrame(frame);
+      return;
+    }
     const bg=ctx.createLinearGradient(0,0,0,h);
     bg.addColorStop(0,depth>.6?'#092c42':'#267d92');
     bg.addColorStop(.28,depth>.6?'#082338':'#135169');
