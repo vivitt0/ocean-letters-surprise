@@ -11,7 +11,7 @@
   const fresh = () => ({
     id:uid(), title:'จดหมายใต้ทะเลลึก', recipient:'ถึงคนพิเศษ', code:'1234',
     answerDate:'2027-02-14', letter:'ตั้งแต่วันที่เราได้รู้จักกัน ทุกช่วงเวลาค่อย ๆ กลายเป็นความทรงจำที่มีความหมาย\n\nอยากมีเธออยู่ในทุกเรื่องราวต่อจากนี้ มาเป็นแฟนกันไหม', ending:'ขอบคุณนะ',
-    music:'', video:'', volume:55, slug:'demo', accent:'#a8d9cc', motion:'normal',
+    music:'', video:'', volume:55, slug:'memory-'+uid().replace(/[^a-z0-9]/gi,'').slice(0,8).toLowerCase(), accent:'#a8d9cc', motion:'normal',
     welcome:'ใส่รหัสที่ได้รับเพื่อเริ่มการเดินทางของคุณ', gateTitle:'เปิดประตูสู่ทะเล',
     timelineTitle:'เส้นทางของเรา', dateTitle:'อยากให้วันไหนเป็นวันของเรา?',
     dateHint:'ลองเลือกวัน เดือน ปี ที่คุณคิดว่าใช่', wrongDate:'ยังไม่ใช่วันนั้น ลองเลือกอีกครั้งนะ',
@@ -20,7 +20,7 @@
       {id:uid(),date:'2025-02-14',title:'ความทรงจำที่อยากเก็บไว้',text:'อีกหนึ่งวันที่อยากให้ทะเลแห่งนี้จดจำ',image:'ocean-floor.webp'}
     ], gallery:[]
   });
-  let drafts, selected, story, preview=false, current='lock', editor=false, musicOn=false, audio, synth, timer, audioContext;
+  let drafts, selected, story, preview=false, current='lock', editor=false, musicOn=false, audio, synth, timer, audioContext, transitioning=false;
   try { drafts=JSON.parse(localStorage.getItem(storageKey)||'[]'); if(!Array.isArray(drafts)) drafts=[]; } catch { drafts=[]; }
   let db, saveQueue=Promise.resolve(), saveVersion=0, saveTimer;
   function openStore(){return new Promise((resolve,reject)=>{
@@ -95,11 +95,16 @@
     }catch{musicOn=false;}
   }
   const bottle = `<svg viewBox="0 0 220 340" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <defs><linearGradient id="glass" x1="0" x2="1"><stop stop-color="#468997" stop-opacity=".65"/><stop offset=".25" stop-color="#bbf6e8" stop-opacity=".35"/><stop offset=".6" stop-color="#2b7386" stop-opacity=".25"/><stop offset=".9" stop-color="#a9efdf" stop-opacity=".7"/><stop offset="1" stop-color="#246378" stop-opacity=".8"/></linearGradient><linearGradient id="roll"><stop stop-color="#a58a63"/><stop offset=".3" stop-color="#f0d9a4"/><stop offset=".8" stop-color="#d8b67e"/><stop offset="1" stop-color="#8e6947"/></linearGradient></defs>
+    <defs><linearGradient id="glass" x1="0" x2="1"><stop stop-color="#468997" stop-opacity=".65"/><stop offset=".25" stop-color="#bbf6e8" stop-opacity=".25"/><stop offset=".6" stop-color="#2b7386" stop-opacity=".16"/><stop offset=".9" stop-color="#a9efdf" stop-opacity=".7"/><stop offset="1" stop-color="#246378" stop-opacity=".8"/></linearGradient><linearGradient id="roll"><stop stop-color="#a58a63"/><stop offset=".3" stop-color="#f0d9a4"/><stop offset=".8" stop-color="#d8b67e"/><stop offset="1" stop-color="#8e6947"/></linearGradient>
+    <linearGradient id="glassShine" x1="0" y1="0" x2=".8" y2="1"><stop stop-color="#dbfff0" stop-opacity=".44"/><stop offset=".42" stop-color="#89cbbb" stop-opacity=".08"/><stop offset="1" stop-color="#0d3848" stop-opacity=".18"/></linearGradient></defs>
     <path d="M79 43h62v45c0 16 9 23 25 37 13 12 17 25 17 48v116q0 20-22 23H59q-22-3-22-23V173c0-23 4-36 17-48 16-14 25-21 25-37z" fill="url(#glass)" stroke="#a1e5dc" stroke-opacity=".7" stroke-width="3"/>
     <path d="M83 40l-4-24q31-10 62 0l-4 24z" fill="#a68864" stroke="#d3b590" stroke-width="2"/><rect x="74" y="37" width="72" height="13" rx="5" fill="#659a9c" stroke="#b5e6d9"/>
+    <g fill="#694b34" opacity=".55"><ellipse cx="90" cy="23" rx="3" ry="1"/><ellipse cx="106" cy="31" rx="2" ry="1.5"/><ellipse cx="126" cy="21" rx="3" ry="1"/><ellipse cx="133" cy="33" rx="2" ry="1"/></g>
     <g transform="rotate(13 110 208)"><rect x="81" y="143" width="58" height="133" rx="10" fill="url(#roll)"/><ellipse cx="110" cy="145" rx="29" ry="10" fill="#e6c895"/><ellipse cx="110" cy="145" rx="17" ry="5" fill="#8b6948"/><path d="M82 211q28 9 56 0" fill="none" stroke="#79543a" stroke-width="5"/></g>
     <path d="M53 167q-3-23 19-41M52 180v92q0 15 12 19M91 56v32" fill="none" stroke="#d1fff0" stroke-opacity=".6" stroke-width="5" stroke-linecap="round"/>
+    <path d="M58 164 Q68 135 88 116 L99 53 L106 53 L96 120 Q76 151 73 196 L65 271 Q60 223 58 164Z" fill="url(#glassShine)"/>
+    <path d="M157 143 Q171 156 170 185 L170 269 M64 299 Q105 306 158 298" fill="none" stroke="#b5e9d9" stroke-opacity=".42" stroke-width="2" stroke-linecap="round"/>
+    <g fill="#c9f2df" opacity=".48"><circle cx="64" cy="151" r="2"/><circle cx="69" cy="140" r="1.2"/><circle cx="160" cy="220" r="1.6"/><circle cx="57" cy="240" r="1"/></g>
     </svg>`;
   const crab = `<svg viewBox="0 0 220 135" aria-hidden="true">
     <g stroke="#bd7054" stroke-width="7" stroke-linecap="round" fill="none">
@@ -125,11 +130,11 @@
     editor=false;window.oceanScene.setVideo(story.video||'');
     window.oceanScene.set(current==='floor'||current==='bottle'||current==='letter'?'floor':current==='end'||current==='quietend'?'end':current==='lock'?'surface':'deep');
     if(current==='lock'){
-      mount(header()+`<section class="hero"><div class="hero-copy"><div class="eyebrow">An underwater journey</div><h1>${heroTitle(story.title)}</h1><p class="lead">${esc(story.recipient)}<br>ดำดิ่งสู่เรื่องราวที่เก็บไว้ในทะเลแห่งความทรงจำ</p><div class="depthscale"><span class="depthline"></span> SURFACE · 00 M</div></div>
+      mount(header()+`<section class="hero"><div class="hero-copy"><div class="eyebrow">An underwater journey</div><h1>${heroTitle(story.title)}</h1><p class="lead">${esc(story.recipient)}<br>${esc(story.introText||'ดำดิ่งสู่เรื่องราวที่เก็บไว้ในทะเลแห่งความทรงจำ')}</p><div class="depthscale"><span class="depthline"></span> SURFACE · 00 M</div></div>
       <form class="gate-panel" id="gate"><div class="gate-index"><span>01 / ENTRY</span>${icon.lock}</div><h2>${esc(story.gateTitle||'เปิดประตูสู่ทะเล')}</h2><p>${esc(story.welcome||'ใส่รหัสที่ได้รับเพื่อเริ่มการเดินทางของคุณ')}</p><div class="field"><label for="pass">รหัสเข้าสู่เรื่องราว</label><input id="pass" type="password" autocomplete="off" required placeholder="กรอกรหัส"></div><div id="err" class="error" role="alert"></div><button class="primary wide">เริ่มดำดิ่ง <span>↓</span></button></form></section>`+footer());
-      document.getElementById('gate').onsubmit=e=>{e.preventDefault();if(document.getElementById('pass').value!==story.code){document.getElementById('err').textContent='รหัสยังไม่ถูกต้อง ลองอีกครั้งนะ';return;}if(!musicOn)startMusic();go('timeline');};
+      document.getElementById('gate').onsubmit=e=>{e.preventDefault();if(document.getElementById('pass').value!==story.code){document.getElementById('err').textContent='รหัสยังไม่ถูกต้อง ลองอีกครั้งนะ';return;}if(!musicOn)startMusic();tide('timeline');};
     }else if(current==='timeline'){
-      mount(header()+`<section class="scene"><div class="scenehead"><div class="eyebrow">01 / Memory dive</div><h1>${esc(story.timelineTitle||'เส้นทางของเรา')}</h1><p class="muted">เลื่อนลงไปทีละนิด เพื่อพบความทรงจำที่ซ่อนอยู่</p></div><div class="timeline">${story.entries.map(m=>`<article class="memory">${m.image?`<img src="${esc(m.image)}" alt="${esc(m.title)}" loading="lazy">`:''}<div class="date">${esc(m.date)}</div><h3>${esc(m.title)}</h3><p class="muted">${esc(m.text)}</p></article>`).join('')}</div><div class="center"><button class="primary" id="toGallery">ดำลงไปอีก ↓</button></div></section>`+footer());
+      mount(header()+`<section class="scene"><div class="scenehead"><div class="eyebrow">01 / Memory dive</div><h1>${esc(story.timelineTitle||'เส้นทางของเรา')}</h1><p class="muted">${esc(story.timelineHint||'เลื่อนลงไปทีละนิด เพื่อพบความทรงจำที่ซ่อนอยู่')}</p></div><div class="timeline">${story.entries.map(m=>`<article class="memory">${m.image?`<img src="${esc(m.image)}" alt="${esc(m.title)}" loading="lazy">`:''}<div class="date">${esc(m.date)}</div><h3>${esc(m.title)}</h3><p class="muted">${esc(m.text)}</p></article>`).join('')}</div><div class="center"><button class="primary" id="toGallery">ดำลงไปอีก ↓</button></div></section>`+footer());
       document.getElementById('toGallery').onclick=()=>tide('gallery');
     }else if(current==='gallery'){
       const imgs=story.gallery.length?story.gallery:story.entries.filter(e=>e.image).map(e=>e.image);
@@ -141,7 +146,7 @@
         document.getElementById('dateform').classList.remove('pinched');void e.target.offsetWidth;e.target.classList.add('pinched');return;
       }tide('floor');};
     }else if(current==='floor'){
-      mount(header()+`<section class="scene center"><div class="scenehead"><div class="eyebrow">03 / Ocean floor</div><h1>ข้อความจากก้นทะเล</h1><p class="muted">มีบางอย่างรอให้คุณเปิดอยู่ตรงนี้</p></div><button class="bottle" id="openBottle" aria-label="เปิดขวดจดหมาย">${bottle}<span>แตะขวดเพื่อเปิดจดหมาย</span></button></section>`+footer());
+      mount(header()+`<section class="scene center"><div class="scenehead"><div class="eyebrow">03 / Ocean floor</div><h1>${esc(story.floorTitle||'ข้อความจากก้นทะเล')}</h1><p class="muted">${esc(story.floorHint||'มีบางอย่างรอให้คุณเปิดอยู่ตรงนี้')}</p></div><button class="bottle" id="openBottle" aria-label="หยิบขวดจดหมาย">${bottle}<span>${esc(story.bottleHint||'แตะที่ขวดเพื่อหยิบขึ้นมา')}</span></button></section>`+footer());
       document.getElementById('openBottle').onclick=e=>{
         go('bottle');
       };
@@ -180,16 +185,31 @@
   }
   addEventListener('scroll',updateDive,{passive:true});addEventListener('resize',updateDive);
   function tide(s){
+    if(transitioning)return;
+    transitioning=true;
     document.querySelectorAll('.tide-overlay').forEach(el=>el.remove());
     const w=document.createElement('div');w.className='tide-overlay';w.setAttribute('aria-hidden','true');
     const images=story.gallery?.length?story.gallery:story.entries.filter(e=>e.image).map(e=>e.image);
-    w.innerHTML=`<svg viewBox="0 0 1000 500" preserveAspectRatio="none"><path d="M0 160 Q190 20 400 155 T800 145 T1100 120 L1100 500 L0 500Z" fill="#326879"/><path d="M0 210 Q220 85 420 205 T850 180 T1100 160 L1100 500 L0 500Z" fill="#173e53"/><path d="M0 250 Q220 120 440 245 T850 220 T1100 205 L1100 500 L0 500Z" fill="#0a293c"/></svg>`;
+    w.innerHTML=`<svg viewBox="0 0 1000 500" preserveAspectRatio="none"><defs>
+      <linearGradient id="waterTint" x1="0" y1="0" x2=".2" y2="1"><stop stop-color="#80b8b5"/><stop offset=".22" stop-color="#3e7c89"/><stop offset=".58" stop-color="#164054"/><stop offset="1" stop-color="#092436"/></linearGradient>
+      </defs><path d="M0 160 Q190 20 400 155 T800 145 T1100 120 L1100 500 L0 500Z" fill="url(#waterTint)"/>
+      <path d="M0 166 Q190 26 400 161 T800 151 T1100 126" fill="none" stroke="#b1d7c9" stroke-opacity=".45" stroke-width="2"/>
+      <path d="M0 210 Q220 85 420 205 T850 180 T1100 160 L1100 500 L0 500Z" fill="#173e53" opacity=".55"/>
+      <path d="M0 250 Q220 120 440 245 T850 220 T1100 205" fill="none" stroke="#7aa9ab" stroke-opacity=".28" stroke-width="2"/>
+      </svg>`;
     if(s==='gallery')images.slice(0,8).forEach((src,i)=>{
-      const img=document.createElement('img');img.src=src;img.alt='';img.style.setProperty('--i',i);w.append(img);
+      const img=document.createElement('img');img.src=src;img.alt='';img.style.setProperty('--i',i);img.style.setProperty('--row',i%3);w.append(img);
     });
+    if(s==='end'||s==='quietend'){
+      w.classList.add('surface-rise');
+      for(let i=0;i<24;i++){
+        const bubble=document.createElement('span');bubble.className='rise-bubble';
+        bubble.style.setProperty('--i',i);bubble.style.setProperty('--size',(4+i%5*2)+'px');w.append(bubble);
+      }
+    }
     document.body.append(w);
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(()=>go(s),reduced?0:850);setTimeout(()=>w.remove(),reduced?30:1900);
+    setTimeout(()=>{go(s);transitioning=false;},reduced?0:850);setTimeout(()=>w.remove(),reduced?30:1900);
   }
   function field(label,key,value,type='text',scope='story',index=0){
     const attrs=`data-key="${key}" data-scope="${scope}" data-index="${index}"`;
@@ -229,6 +249,7 @@
       <div class="card">
       ${section('รายละเอียดเรื่อง',field('ชื่อเรื่อง','title',d.title)+field('ข้อความถึงผู้รับ','recipient',d.recipient)+field('รหัสเข้าเรื่อง','code',d.code,'text')+field('ชื่อท้ายลิงก์ (อังกฤษหรือตัวเลข)','slug',d.slug||'demo'))}
       ${section('ข้อความในแต่ละฉาก',field('หัวข้อหน้าเข้า','gateTitle',d.gateTitle||'เปิดประตูสู่ทะเล')+field('คำแนะนำหน้าเข้า','welcome',d.welcome||'ใส่รหัสที่ได้รับเพื่อเริ่มการเดินทางของคุณ')+field('หัวข้อไทม์ไลน์','timelineTitle',d.timelineTitle||'เส้นทางของเรา')+field('คำถามวันที่','dateTitle',d.dateTitle||'อยากให้วันไหนเป็นวันของเรา?')+field('คำแนะนำวันที่','dateHint',d.dateHint||'ลองเลือกวัน เดือน ปี ที่คุณคิดว่าใช่')+field('ข้อความเมื่อวันที่ผิด','wrongDate',d.wrongDate||'ยังไม่ใช่วันนั้น ลองอีกครั้งนะ')+field('คำขึ้นต้นจดหมาย','letterTitle',d.letterTitle||'ถึงคนพิเศษ')+field('ปุ่มตอบรับ','yesLabel',d.yesLabel||'เป็น')+field('ปุ่มปฏิเสธ','noLabel',d.noLabel||'ไม่เป็น')+field('คำบรรยายตอนจบ','endText',d.endText||'ขอบคุณที่เดินทางผ่านทะเลแห่งความทรงจำด้วยกัน','area'))}
+      ${section('คำบรรยายฉากเพิ่มเติม',field('คำบรรยายหน้าเข้า','introText',d.introText||'ดำดิ่งสู่เรื่องราวที่เก็บไว้ในทะเลแห่งความทรงจำ')+field('คำแนะนำไทม์ไลน์','timelineHint',d.timelineHint||'เลื่อนลงไปทีละนิด เพื่อพบความทรงจำที่ซ่อนอยู่')+field('หัวข้อก้นทะเล','floorTitle',d.floorTitle||'ข้อความจากก้นทะเล')+field('คำบรรยายก้นทะเล','floorHint',d.floorHint||'มีบางอย่างรอให้คุณเปิดอยู่ตรงนี้')+field('คำแนะนำให้หยิบขวด','bottleHint',d.bottleHint||'แตะที่ขวดเพื่อหยิบขึ้นมา'))}
       ${section('ไทม์ไลน์',entries+'<button class="outline wide" data-action="addentry">+ เพิ่มความทรงจำ</button>')}
       ${section('รูปที่ไหลมาตามคลื่น',d.gallery.map((s,i)=>`<div class="entry"><img class="thumb" src="${esc(s)}" alt="รูปคลื่น ${i+1}"><button class="outline danger" data-action="delgallery" data-index="${i}">ลบรูป</button></div>`).join('')+'<div class="field"><label>เพิ่มรูปจากเครื่อง<input type="file" accept="image/*" multiple data-upload="gallery"></label></div><p class="small muted">หากไม่มีรูปในส่วนนี้ ระบบจะใช้รูปจากไทม์ไลน์</p>')}
       ${section('วันที่และจดหมาย',field('วันที่คำตอบที่ถูกต้อง','answerDate',d.answerDate,'date')+field('ข้อความบนกระดาษ','letter',d.letter,'area')+field('ข้อความฉากจบ','ending',d.ending))}
