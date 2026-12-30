@@ -189,7 +189,11 @@
   function tide(s){
     if(transitioning)return;
     transitioning=true;
-    document.querySelectorAll('.tide-overlay').forEach(el=>el.remove());
+    document.querySelectorAll('.tide-overlay').forEach(el=>{
+      const old=el.querySelector('#surgeVideo');
+      if(old){old.pause();old.onplaying=null;old.className='';document.body.append(old);}
+      el.remove();
+    });
     const w=document.createElement('div');w.className='tide-overlay';w.setAttribute('aria-hidden','true');
     const images=story.gallery?.length?story.gallery:story.entries.filter(e=>e.image).map(e=>e.image);
     w.innerHTML=`<svg viewBox="0 0 1000 500" preserveAspectRatio="none"><defs>
@@ -199,6 +203,14 @@
       <path d="M0 210 Q220 85 420 205 T850 180 T1100 160 L1100 500 L0 500Z" fill="#173e53" opacity=".55"/>
       <path d="M0 250 Q220 120 440 245 T850 220 T1100 205" fill="none" stroke="#7aa9ab" stroke-opacity=".28" stroke-width="2"/>
       </svg>`;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const surge=document.getElementById('surgeVideo');
+    if(!reduced&&s!=='end'&&s!=='quietend'&&surge){
+      surge.className='surge-film';w.prepend(surge);
+      surge.currentTime=0;
+      surge.onplaying=()=>{if(surge.parentElement===w)w.classList.add('has-surge');};
+      surge.play().catch(()=>{});
+    }
     if(s==='gallery')images.slice(0,8).forEach((src,i)=>{
       const img=document.createElement('img');img.src=src;img.alt='';img.style.setProperty('--i',i);img.style.setProperty('--row',i%3);w.append(img);
     });
@@ -210,8 +222,12 @@
       }
     }
     document.body.append(w);
-    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    setTimeout(()=>{go(s);transitioning=false;},reduced?0:850);setTimeout(()=>w.remove(),reduced?30:1900);
+    const filmed=surge?.parentElement===w;
+    setTimeout(()=>{go(s);transitioning=false;},reduced?0:filmed?1200:850);
+    setTimeout(()=>{
+      if(surge?.parentElement===w){surge.pause();surge.onplaying=null;surge.className='';document.body.append(surge);}
+      w.remove();
+    },reduced?30:filmed?2500:1900);
   }
   function field(label,key,value,type='text',scope='story',index=0){
     const attrs=`data-key="${key}" data-scope="${scope}" data-index="${index}"`;
